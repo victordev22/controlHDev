@@ -1,9 +1,9 @@
 import SwiftUI
 
 struct HomeView: View {
-    @EnvironmentObject var authVM:    AuthViewModel
-    @EnvironmentObject var homeVM:    HomeViewModel
-    @EnvironmentObject var controlVM: ControlViewModel
+    @Environment(AuthViewModel.self)    var authVM
+    @Environment(HomeViewModel.self)    var homeVM
+    @Environment(ControlViewModel.self) var controlVM
 
     var body: some View {
         Group {
@@ -13,12 +13,8 @@ struct HomeView: View {
             } else if let user = authVM.currentUser {
                 if user.isAdmin {
                     AdminHomeView()
-                        .environmentObject(homeVM)
-                        .environmentObject(controlVM)
                 } else {
                     UserHomeView()
-                        .environmentObject(homeVM)
-                        .environmentObject(controlVM)
                 }
             }
         }
@@ -28,7 +24,7 @@ struct HomeView: View {
             guard let user = authVM.currentUser else { return }
             homeVM.fetchHoras(user.nickname)
         }
-        .onChange(of: homeVM.currentUserHours) { entry in
+        .onChange(of: homeVM.currentUserHours) { _, entry in
             if case .success = homeVM.horasUiState, let entry {
                 controlVM.syncPowerState(entry.isOn)
             }
@@ -39,12 +35,12 @@ struct HomeView: View {
 // MARK: - Admin home content
 
 struct AdminHomeView: View {
-    @EnvironmentObject var homeVM:    HomeViewModel
-    @EnvironmentObject var controlVM: ControlViewModel
-    @EnvironmentObject var authVM:    AuthViewModel
+    @Environment(HomeViewModel.self)    var homeVM
+    @Environment(ControlViewModel.self) var controlVM
+    @Environment(AuthViewModel.self)    var authVM
 
     var body: some View {
-        let horasData = homeVM.horasUiState.horas
+        let horasData    = homeVM.horasUiState.horas
         let weeklyLeast  = homeVM.adminWeeklyLeast(from: horasData)
         let monthlyLeast = homeVM.adminMonthlyLeast(from: horasData)
 
@@ -54,7 +50,6 @@ struct AdminHomeView: View {
                     .font(.title2.bold())
                     .frame(maxWidth: .infinity, alignment: .center)
 
-                // Error
                 if let err = homeVM.horasUiState.errorMessage {
                     Text("Error: \(err)").foregroundColor(.red)
                 }
@@ -77,11 +72,9 @@ struct AdminHomeView: View {
                     }
                 }
 
-                // Power button
                 HStack {
                     Spacer()
                     PowerButton()
-                        .environmentObject(controlVM)
                     Spacer()
                 }
                 .padding(.top, 8)
@@ -95,20 +88,19 @@ struct AdminHomeView: View {
 // MARK: - User home content
 
 struct UserHomeView: View {
-    @EnvironmentObject var homeVM:    HomeViewModel
-    @EnvironmentObject var controlVM: ControlViewModel
-    @EnvironmentObject var authVM:    AuthViewModel
+    @Environment(HomeViewModel.self)    var homeVM
+    @Environment(ControlViewModel.self) var controlVM
+    @Environment(AuthViewModel.self)    var authVM
 
     var body: some View {
         let userId    = authVM.currentUser?.nickname ?? ""
         let horasData = homeVM.horasUiState.horas.filter { $0.user == userId }
 
         VStack(spacing: 0) {
-            // Header info
             VStack(spacing: 4) {
                 Text("Control de PC Personal")
                     .font(.title3.bold())
-                let suffix = userId.suffix(2).uppercased()
+                let suffix  = userId.suffix(2).uppercased()
                 let display = homeVM.currentUserHours?.durationFormatted ?? "00:00:00"
                 Text("PC\(suffix)  |  Hoy: \(display)")
                     .font(.subheadline)
@@ -122,18 +114,20 @@ struct UserHomeView: View {
                     .foregroundColor(.secondary)
                 Spacer()
             } else {
-                List(horasData) { hora ->
-                    NavigationLink(destination: DetailView(hora: hora)) {
+                List(horasData) { hora in
+                    NavigationLink(value: hora) {
                         HoraRow(hora: hora)
                     }
                 }
                 .listStyle(.insetGrouped)
+                .navigationDestination(for: Horas.self) { hora in
+                    DetailView(hora: hora)
+                }
             }
 
-            // Power button
             HStack {
                 Spacer()
-                PowerButton().environmentObject(controlVM)
+                PowerButton()
                 Spacer()
             }
             .padding(.bottom, 24)
@@ -159,8 +153,8 @@ struct UsageCard: View {
     let maxMillis: TimeInterval
 
     var body: some View {
-        let hours   = Int(summary.totalMillis) / 3600
-        let minutes = (Int(summary.totalMillis) % 3600) / 60
+        let hours    = Int(summary.totalMillis) / 3600
+        let minutes  = (Int(summary.totalMillis) % 3600) / 60
         let progress = maxMillis > 0 ? Float(summary.totalMillis / maxMillis) : 0
 
         VStack(alignment: .leading, spacing: 6) {

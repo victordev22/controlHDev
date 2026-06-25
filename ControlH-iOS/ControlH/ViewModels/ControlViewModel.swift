@@ -1,14 +1,16 @@
 import Foundation
+import Observation
 
 struct PowerUiState {
-    var isPoweredOn: Bool  = false
-    var isConnecting: Bool = false
+    var isPoweredOn:  Bool  = false
+    var isConnecting: Bool  = false
     var errorMessage: String?
 }
 
 @MainActor
-final class ControlViewModel: ObservableObject {
-    @Published var uiState = PowerUiState()
+@Observable
+final class ControlViewModel {
+    var uiState = PowerUiState()
 
     private var lastUserId    = ""
     private var lastUserEmail = ""
@@ -18,10 +20,8 @@ final class ControlViewModel: ObservableObject {
     // MARK: - Toggle PC power
 
     func togglePower() {
-        let suffix = lastUserId.suffix(2).uppercased()
-        let command = uiState.isPoweredOn
-            ? "sh \(suffix)_off.sh"
-            : "sh \(suffix).sh"
+        let suffix  = lastUserId.suffix(2).uppercased()
+        let command = uiState.isPoweredOn ? "sh \(suffix)_off.sh" : "sh \(suffix).sh"
 
         uiState.isConnecting = true
         uiState.errorMessage = nil
@@ -31,7 +31,6 @@ final class ControlViewModel: ObservableObject {
             do {
                 try await authService.sendCommand(command)
                 uiState.isPoweredOn.toggle()
-                // Re-verify actual state
                 if !lastUserId.isEmpty {
                     await refreshPowerState(userId: lastUserId, userEmail: lastUserEmail)
                 }
@@ -41,21 +40,21 @@ final class ControlViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Sync from HomeViewModel result (avoids duplicate fetches)
+    // MARK: - Sync from HomeViewModel result
 
     func syncPowerState(_ isOn: Bool) {
         uiState.isPoweredOn  = isOn
         uiState.isConnecting = false
     }
 
-    // MARK: - Refresh by querying /control/listhoras
+    // MARK: - Refresh from /control/listhoras
 
     func refreshPowerState(userId: String, userEmail: String = "") async {
         guard !userId.isEmpty else { return }
         lastUserId    = userId
         lastUserEmail = userEmail
-        uiState.isConnecting  = true
-        uiState.errorMessage  = nil
+        uiState.isConnecting = true
+        uiState.errorMessage = nil
 
         do {
             let list = try await controlService.getHoras()

@@ -1,0 +1,57 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    name: Build iOS (Simulator)
+    runs-on: macos-latest
+
+    steps:
+      # 1. Descargar código
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2. Seleccionar Xcode 15
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer
+          xcodebuild -version
+
+      # 3. Crear Secrets.xcconfig desde GitHub Secret
+      - name: Create Secrets.xcconfig
+        run: |
+          echo "NOVU_API_KEY = ${{ secrets.NOVU_API_KEY }}" > ControlH-iOS/Secrets.xcconfig
+
+      # 4. Instalar XcodeGen (genera el .xcodeproj desde project.yml)
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # 5. Generar el .xcodeproj
+      - name: Generate Xcode project
+        working-directory: ControlH-iOS
+        run: xcodegen generate --spec project.yml
+
+      # 6. Compilar para simulador (sin firma de código)
+      - name: Build for Simulator
+        working-directory: ControlH-iOS
+        run: |
+          xcodebuild build \
+            -project ControlH.xcodeproj \
+            -scheme ControlH \
+            -destination 'platform=iOS Simulator,name=iPhone 15,OS=latest' \
+            -configuration Debug \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty --color
+          exit ${PIPESTATUS[0]}
+
+      # 7. Reportar resultado
+      - name: Build result
+        if: always()
+        run: echo "Build finished with status $?"

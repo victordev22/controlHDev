@@ -1,24 +1,21 @@
 import SwiftUI
 
-// Root tab container — replaces BottomNavigationBar + NavHost in Compose
 struct MainTabView: View {
-    @EnvironmentObject var authVM: AuthViewModel
-    @StateObject private var homeVM    = HomeViewModel()
-    @StateObject private var controlVM = ControlViewModel()
+    @Environment(AuthViewModel.self) var authVM
+    @State private var homeVM    = HomeViewModel()
+    @State private var controlVM = ControlViewModel()
 
     var body: some View {
         TabView {
-            // Home tab
             NavigationStack {
                 HomeView()
-                    .environmentObject(homeVM)
-                    .environmentObject(controlVM)
             }
+            .environment(homeVM)
+            .environment(controlVM)
             .tabItem {
                 Label("Home", systemImage: "house.fill")
             }
 
-            // Horas list tab
             NavigationStack {
                 ListHorasView()
             }
@@ -26,7 +23,6 @@ struct MainTabView: View {
                 Label("Horas", systemImage: "list.bullet")
             }
 
-            // Admin-only tabs
             if authVM.currentUser?.isAdmin == true {
                 NavigationStack {
                     ListUserView()
@@ -43,7 +39,6 @@ struct MainTabView: View {
                 }
             }
 
-            // Logout tab
             LogoutTab()
                 .tabItem {
                     Label("Salir", systemImage: "rectangle.portrait.and.arrow.right")
@@ -52,12 +47,10 @@ struct MainTabView: View {
     }
 }
 
-// Dedicated tab that triggers logout immediately
 private struct LogoutTab: View {
-    @EnvironmentObject var authVM: AuthViewModel
+    @Environment(AuthViewModel.self) var authVM
 
     var body: some View {
-        // Shown only as a tap target; the view itself is blank
         Color.clear
             .onAppear { authVM.logout() }
     }

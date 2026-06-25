@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ListUserView: View {
-    @EnvironmentObject var authVM: AuthViewModel
+    @Environment(AuthViewModel.self) var authVM
     @State private var users:         [UserFull] = []
     @State private var isLoading      = true
     @State private var errorMessage:  String?

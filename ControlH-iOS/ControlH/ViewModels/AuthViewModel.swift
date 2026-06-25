@@ -1,26 +1,28 @@
 import Foundation
 import SwiftUI
+import Observation
 
 @MainActor
-final class AuthViewModel: ObservableObject {
+@Observable
+final class AuthViewModel {
 
     // MARK: Form fields
-    @Published var email    = ""
-    @Published var password = ""
-    @Published var nickname = ""
+    var email    = ""
+    var password = ""
+    var nickname = ""
 
     // MARK: State
-    @Published var isLoginScreen    = true
-    @Published var isAuthenticated  = false
-    @Published var isLoading        = false
-    @Published var errorMessage: String?
-    @Published var successMessage: String?
+    var isLoginScreen    = true
+    var isAuthenticated  = false
+    var isLoading        = false
+    var errorMessage: String?
+    var successMessage: String?
 
     // MARK: User data
-    @Published var currentUser: User?
-    @Published var userData: UserFull?
+    var currentUser: User?
+    var userData: UserFull?
 
-    private let authService = AuthService.shared
+    private let authService  = AuthService.shared
     private let tokenManager = TokenManager.shared
 
     init() {
@@ -43,7 +45,7 @@ final class AuthViewModel: ObservableObject {
 
         var roles: [Role] = []
         if let realmAccess = json["realm_access"] as? [String: Any],
-           let rolesArray = realmAccess["roles"] as? [String] {
+           let rolesArray  = realmAccess["roles"] as? [String] {
             roles = rolesArray.map { Role(erole: $0) }
         }
         let principalRole = roles.first(where: { $0.erole == "ROLE_ADMIN" })?.erole
@@ -74,7 +76,7 @@ final class AuthViewModel: ObservableObject {
                 let response = try await authService.login(LoginRequest(email: email, password: password))
                 tokenManager.saveToken(response.token)
                 isAuthenticated = true
-                successMessage = "\(response.email ?? email) firmó correctamente"
+                successMessage  = "\(response.email ?? email) firmó correctamente"
                 await fetchCurrentUser()
             } catch {
                 errorMessage = errorDescription(error)
@@ -92,7 +94,7 @@ final class AuthViewModel: ObservableObject {
             do {
                 let msg = try await authService.signup(SignupRequest(nickname: nickname, email: email, password: password))
                 successMessage = msg.isEmpty ? "Cuenta registrada correctamente." : msg
-                isLoginScreen = true
+                isLoginScreen  = true
             } catch {
                 errorMessage = errorDescription(error)
             }
@@ -106,7 +108,7 @@ final class AuthViewModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            let userMe = try await authService.getCurrentUser()
+            let userMe       = try await authService.getCurrentUser()
             let currentEmail = userMe.email ?? currentUser?.email ?? ""
             let mappedRoles  = (userMe.roles ?? []).map { Role(erole: $0) }
             let principalRole = mappedRoles.first(where: { $0.erole == "ROLE_ADMIN" })?.erole
@@ -133,7 +135,6 @@ final class AuthViewModel: ObservableObject {
                                     roles: mappedRoles, role: principalRole)
             }
 
-            // Bind device to Novu
             await bindNovu(email: currentEmail)
 
         } catch APIError.unauthorized {
@@ -155,27 +156,23 @@ final class AuthViewModel: ObservableObject {
     func clearLocalSession() {
         tokenManager.clearToken()
         isAuthenticated = false
-        currentUser = nil
-        userData = nil
+        currentUser     = nil
+        userData        = nil
         email = ""; password = ""; nickname = ""
-        isLoginScreen = true
+        isLoginScreen   = true
     }
 
     // MARK: - Novu device binding
 
     private func bindNovu(email: String) async {
-        guard let token = await apnsDeviceToken() else { return }
+        guard let token = AppState.shared.deviceToken else { return }
         await NovuService.shared.vincularDispositivo(email: email, deviceToken: token)
-    }
-
-    private func apnsDeviceToken() async -> String? {
-        await MainActor.run { AppState.shared.deviceToken }
     }
 
     // MARK: - Helpers
 
     private func clearMessages() {
-        errorMessage = nil
+        errorMessage   = nil
         successMessage = nil
     }
 

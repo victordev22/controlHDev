@@ -1,7 +1,6 @@
 import Foundation
 
-// PC session record — hora_apagado == nil means PC is still ON
-struct Horas: Codable, Identifiable {
+struct Horas: Codable, Identifiable, Equatable {
     let id: Int
     let user: String
     let hora_encendido: Date?
@@ -11,7 +10,6 @@ struct Horas: Codable, Identifiable {
 
     var isOn: Bool { hora_apagado == nil }
 
-    // Duration in seconds; uses current time as end if the PC is still on
     var durationSeconds: TimeInterval {
         guard let start = hora_encendido else { return 0 }
         let end = hora_apagado ?? Date()
@@ -20,9 +18,6 @@ struct Horas: Codable, Identifiable {
 
     var durationFormatted: String {
         let s = Int(durationSeconds)
-        let hh = s / 3600
-        let mm = (s % 3600) / 60
-        let ss = s % 60
-        return String(format: "%02d:%02d:%02d", hh, mm, ss)
+        return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
     }
 }

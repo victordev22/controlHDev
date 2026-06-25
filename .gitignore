@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+google-services.json
+
+# iOS — xcodeproj generado por XcodeGen, no se commitea
+ControlH-iOS/*.xcodeproj/
+ControlH-iOS/*.xcworkspace/
+ControlH-iOS/Secrets.xcconfig
+ControlH-iOS/xcuserdata/
+ControlH-iOS/DerivedData/

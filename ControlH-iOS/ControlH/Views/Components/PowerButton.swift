@@ -1,8 +1,7 @@
 import SwiftUI
 
-// Circular power button — replaces PowerOnOf composable
 struct PowerButton: View {
-    @EnvironmentObject var controlVM: ControlViewModel
+    @Environment(ControlViewModel.self) var controlVM
 
     var body: some View {
         VStack(spacing: 16) {

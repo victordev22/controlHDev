@@ -1,5 +1,5 @@
 import Foundation
-import Combine
+import Observation
 
 // MARK: - UI State
 
@@ -27,11 +27,12 @@ struct UserUsageSummary: Identifiable {
 }
 
 @MainActor
-final class HomeViewModel: ObservableObject {
-    @Published var horasUiState: HorasUiState = .initial
-    @Published var currentUserHours: Horas?
-    @Published var weeklyUsageSummary: [String: TimeInterval] = [:]
-    @Published var monthlyTotalMillis: TimeInterval = 0
+@Observable
+final class HomeViewModel {
+    var horasUiState: HorasUiState = .initial
+    var currentUserHours: Horas?
+    var weeklyUsageSummary: [String: TimeInterval] = [:]
+    var monthlyTotalMillis: TimeInterval = 0
 
     private let controlService = ControlService.shared
 
@@ -39,8 +40,8 @@ final class HomeViewModel: ObservableObject {
 
     func fetchHoras(_ userId: String) {
         guard !horasUiState.isLoading else { return }
-        horasUiState = .loading
-        currentUserHours = nil
+        horasUiState      = .loading
+        currentUserHours  = nil
         weeklyUsageSummary = [:]
         monthlyTotalMillis = 0
 
@@ -59,57 +60,52 @@ final class HomeViewModel: ObservableObject {
     // MARK: - Processing
 
     private func processHoras(_ list: [Horas], userId: String) {
-        let cal = Calendar.current
-        let now = Date()
+        let cal   = Calendar.current
+        let now   = Date()
         let today = cal.startOfDay(for: now)
 
-        // Today's session for current user
         currentUserHours = list.first(where: { h in
             h.user == userId &&
             h.hora_encendido.map { cal.isDate($0, inSameDayAs: today) } == true
         })
 
-        // Weekly usage (Mon–Fri, current week)
         let weekComponents = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: now)
         var usageMap: [String: TimeInterval] = [:]
-        let dayNames = ["", "Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
-        let todayWeekday = cal.component(.weekday, from: now) // 1=Sun, 7=Sat
+        let dayNames    = ["", "Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+        let todayWeekday = cal.component(.weekday, from: now)
 
         for h in list where h.user == userId {
             guard let start = h.hora_encendido else { continue }
-            let hComponents = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: start)
-            guard hComponents.yearForWeekOfYear == weekComponents.yearForWeekOfYear,
-                  hComponents.weekOfYear == weekComponents.weekOfYear else { continue }
+            let hc = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: start)
+            guard hc.yearForWeekOfYear == weekComponents.yearForWeekOfYear,
+                  hc.weekOfYear == weekComponents.weekOfYear else { continue }
             let weekday = cal.component(.weekday, from: start)
-            guard weekday >= 2, weekday <= 6 else { continue } // Mon=2, Fri=6
-            guard weekday <= todayWeekday else { continue }
-            let end = h.hora_apagado ?? now
+            guard weekday >= 2, weekday <= 6, weekday <= todayWeekday else { continue }
+            let end      = h.hora_apagado ?? now
             let duration = max(0, end.timeIntervalSince(start))
-            let name = dayNames[weekday]
+            let name     = dayNames[weekday]
             usageMap[name, default: 0] += duration
         }
         weeklyUsageSummary = usageMap
 
-        // Monthly total
-        let nowYear  = cal.component(.year, from: now)
+        let nowYear  = cal.component(.year,  from: now)
         let nowMonth = cal.component(.month, from: now)
         monthlyTotalMillis = list
             .filter { $0.user == userId }
             .reduce(0.0) { acc, h in
                 guard let start = h.hora_encendido else { return acc }
-                let y = cal.component(.year,  from: start)
-                let m = cal.component(.month, from: start)
-                guard y == nowYear, m == nowMonth else { return acc }
+                guard cal.component(.year,  from: start) == nowYear,
+                      cal.component(.month, from: start) == nowMonth else { return acc }
                 let end = h.hora_apagado ?? now
                 return acc + max(0, end.timeIntervalSince(start))
             }
     }
 
-    // MARK: - Helpers
+    // MARK: - Admin helpers
 
     func adminWeeklyLeast(from horasData: [Horas]) -> [UserUsageSummary] {
-        let cal = Calendar.current
-        let now = Date()
+        let cal  = Calendar.current
+        let now  = Date()
         let weekComponents = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: now)
 
         return Dictionary(grouping: horasData.filter { $0.hora_encendido != nil }, by: { $0.user })
@@ -123,14 +119,14 @@ final class HomeViewModel: ObservableObject {
                 }
                 return total > 0 ? UserUsageSummary(user: user, totalMillis: total) : nil
             }
-            .sorted(by: { $0.totalMillis < $1.totalMillis })
+            .sorted { $0.totalMillis < $1.totalMillis }
             .prefix(3)
             .map { $0 }
     }
 
     func adminMonthlyLeast(from horasData: [Horas]) -> [UserUsageSummary] {
-        let cal = Calendar.current
-        let now = Date()
+        let cal      = Calendar.current
+        let now      = Date()
         let nowYear  = cal.component(.year,  from: now)
         let nowMonth = cal.component(.month, from: now)
 
@@ -138,13 +134,13 @@ final class HomeViewModel: ObservableObject {
             .compactMap { (user, sessions) -> UserUsageSummary? in
                 let total: TimeInterval = sessions.reduce(0) { acc, h in
                     guard let start = h.hora_encendido else { return acc }
-                    guard cal.component(.year, from: start)  == nowYear,
+                    guard cal.component(.year,  from: start) == nowYear,
                           cal.component(.month, from: start) == nowMonth else { return acc }
                     return acc + max(0, (h.hora_apagado ?? now).timeIntervalSince(start))
                 }
                 return total > 0 ? UserUsageSummary(user: user, totalMillis: total) : nil
             }
-            .sorted(by: { $0.totalMillis < $1.totalMillis })
+            .sorted { $0.totalMillis < $1.totalMillis }
             .prefix(3)
             .map { $0 }
     }

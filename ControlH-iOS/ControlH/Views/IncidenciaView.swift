@@ -3,7 +3,7 @@ import SwiftUI
 private let estados = ["ABIERTA", "EN_PROCESO", "CERRADA"]
 
 struct IncidenciaView: View {
-    @EnvironmentObject var authVM: AuthViewModel
+    @Environment(AuthViewModel.self) var authVM
     @State private var incidencias:   [Incidencia] = []
     @State private var isLoading      = true
     @State private var errorMessage:  String?

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SplashView: View {
-    @EnvironmentObject var authVM: AuthViewModel
+    @Environment(AuthViewModel.self) var authVM
     @State private var isActive = false
 
     var body: some View {
@@ -30,7 +30,6 @@ struct SplashView: View {
                 }
             }
             .task {
-                // If already authenticated, pre-fetch user profile
                 if authVM.isAuthenticated {
                     await authVM.fetchCurrentUser()
                 }

@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct AuthView: View {
-    @EnvironmentObject var authVM: AuthViewModel
+    @Environment(AuthViewModel.self) var authVM
 
     var body: some View {
+        @Bindable var vm = authVM
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    // Logo
                     Image("logo")
                         .resizable()
                         .scaledToFit()
@@ -16,58 +16,54 @@ struct AuthView: View {
                         .shadow(radius: 6)
                         .padding(.top, 48)
 
-                    Text(authVM.isLoginScreen ? "Iniciar Sesión" : "Registrarse")
+                    Text(vm.isLoginScreen ? "Iniciar Sesión" : "Registrarse")
                         .font(.title.bold())
 
-                    // Form
                     VStack(spacing: 14) {
-                        if !authVM.isLoginScreen {
-                            FormField(title: "Nombre de usuario", text: $authVM.nickname)
+                        if !vm.isLoginScreen {
+                            FormField(title: "Nombre de usuario", text: $vm.nickname)
                         }
-                        FormField(title: "Email", text: $authVM.email, contentType: .emailAddress, keyboard: .emailAddress)
-                        FormField(title: "Contraseña", text: $authVM.password, isSecure: true)
+                        FormField(title: "Email", text: $vm.email, contentType: .emailAddress, keyboard: .emailAddress)
+                        FormField(title: "Contraseña", text: $vm.password, isSecure: true)
                     }
                     .padding(.horizontal)
 
-                    // Messages
-                    if let err = authVM.errorMessage {
+                    if let err = vm.errorMessage {
                         Text(err)
                             .foregroundColor(.red)
                             .font(.footnote)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal)
                     }
-                    if let ok = authVM.successMessage {
+                    if let ok = vm.successMessage {
                         Text(ok)
                             .foregroundColor(.green)
                             .font(.footnote)
                             .padding(.horizontal)
                     }
 
-                    // Primary action
                     Button {
-                        if authVM.isLoginScreen { authVM.signIn() } else { authVM.signUp() }
+                        if vm.isLoginScreen { vm.signIn() } else { vm.signUp() }
                     } label: {
-                        if authVM.isLoading {
+                        if vm.isLoading {
                             ProgressView()
                                 .frame(maxWidth: .infinity)
                                 .padding()
                         } else {
-                            Text(authVM.isLoginScreen ? "Entrar" : "Crear cuenta")
+                            Text(vm.isLoginScreen ? "Entrar" : "Crear cuenta")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                                 .padding()
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(authVM.isLoading)
+                    .disabled(vm.isLoading)
                     .padding(.horizontal)
 
-                    // Toggle login / signup
-                    Button(authVM.isLoginScreen
+                    Button(vm.isLoginScreen
                            ? "¿No tienes cuenta? Regístrate"
                            : "¿Ya tienes cuenta? Inicia sesión") {
-                        authVM.toggleAuthScreen()
+                        vm.toggleAuthScreen()
                     }
                     .font(.subheadline)
 
@@ -75,9 +71,6 @@ struct AuthView: View {
                 }
             }
             .navigationBarHidden(true)
-        }
-        .onChange(of: authVM.isAuthenticated) { authenticated in
-            // Navigation is driven by SplashView / ContentView — no extra action needed here
         }
     }
 }
